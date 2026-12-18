@@ -10,7 +10,7 @@
 | 风格 | 插画满版 |
 | 来源 | 小墨鹰编辑器 https://www.xmyeditor.com/tplinfo/10120.html |
 | 成品 HTML | `references/xmyeditor/html/xmy_summer_rural.html` |
-| 体量 | 29,058 字符 · 212 个 section · 0 张表 · 38 个 img · 2 处背景图 |
+| 体量 | 27,335 字符 · 200 个 section · 0 张表 · 37 个 img · 1 处背景图 |
 
 ## 色板（按出现频次，自动统计自成品 HTML）
 
@@ -23,7 +23,6 @@
 | `#EBF9FF` | 2 | 底色×2 |
 | `#D2E9FA` | 1 | 底色×1 |
 | `#9ED1F7` | 1 | 底色×1 |
-| `#333333` | 1 | 描边×1 |
 
 ## 结构大纲（按字号 ≥18px 的板块标题提取）
 

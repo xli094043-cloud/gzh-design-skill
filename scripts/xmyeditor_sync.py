@@ -73,6 +73,27 @@ REGISTRY = {
              '砖墙雪景与民警插画，适合公安动态、扫雪除冰与一线纪实', '插画满版'),
     '13569': ('xmy_winter_essay', '冬有私语', '人文干货',
               '灰蓝撕纸纹 + 留白长句，适合散文随笔、年末记录与情绪叙事', '撕纸留白'),
+    # ---- 思政教育（高校思政 / 党团 / 爱国主义 / 时政理论）----
+    '4649': ('xmy_youth_newera', '争做新时代好青年', '思政教育',
+             '青绿山水 + 行走青年插画，适合青年思政引领、主题教育与青春誓言', '扁平插画'),
+    '11439': ('xmy_patriot_129', '铭记一二九·爱国约', '思政教育',
+              '水彩长城 + 红绸号角剪影，适合一二九纪念、爱国主义教育与红色研学', '剪纸水彩'),
+    '9785': ('xmy_may4_youth', '五四·青春之我', '思政教育',
+             '红旗 + 号角与金色 54，适合五四青年节、青春榜样与团日活动', '扁平插画'),
+    '5231': ('xmy_party_history_quiz', '党史知识问答', '思政教育',
+              '红底信笺 + 星标标题，问答式交互排版，适合党史竞赛、思政测验与理论学习打卡', '红金信笺'),
+    '5369': ('xmy_party_history_column', '党史学习专栏', '思政教育',
+              '红旗号角 + 飞鸽光晕，适合党史学习专栏、红色故事连载与四史教育', '红金号角'),
+    '10486': ('xmy_military_training', '军魂铸品格', '思政教育',
+              '迷彩军帽 + 红绸与靶心，适合军训纪实、国防教育与征兵宣传', '扁平插画'),
+    '6596': ('xmy_two_sessions', '学习贯彻两会精神', '思政教育',
+             '红金穹顶 + 白鸽华表，适合两会精神学习、形势政策课与专题宣讲', '红金庄重'),
+    '12889': ('xmy_integrity_bamboo', '清风润初心·廉洁', '思政教育',
+              '水墨竹石 + 朱印留白，适合廉洁教育、党性修养与作风建设', '水墨留白'),
+    '6443': ('xmy_party_day', '主题党日活动', '思政教育',
+             '红金城市剪影 + 和平鸽，适合主题党日、支部活动与全会精神学习', '红金庄重'),
+    '12022': ('xmy_volunteer_day', '青年志愿者服务日', '思政教育',
+              '蓝天红马甲志愿者插画，适合志愿服务、学雷锋与文明实践', '扁平插画'),
 }
 
 VOID = {'img', 'br', 'hr', 'input', 'source', 'path', 'polygon', 'circle', 'rect',
@@ -93,8 +114,13 @@ BAD_STYLE = [
     (re.compile(r'display\s*:\s*grid\s*;?', re.I), ''),
     (re.compile(r'var\(\s*--[^)]*\)', re.I), ''),
 ]
-CJK = r'\u4e00-\u9fa5'
-FW = {',': '，', '.': '。', '!': '！', '?': '？', ':': '：', ';': '；'}
+CJK = '\u4e00-\u9fa5'
+# 中文语境：汉字 + 中文标点。半角标点只要贴着其中任一侧就转全角。
+ZH = CJK + '，。！？：；、》《”“‘’（）…—～·'
+FW = {',': '，', '.': '。', '!': '！', '?': '？', ':': '：', ';': '；',
+      '(': '（', ')': '）'}
+# 模板自带的素材使用说明块（不是正文，入库前整块剔除）
+NOTE_MARKS = ('使用说明', '小墨鹰编辑器', 'CCO无版权图', '会员可商用', '获取更多精彩资讯')
 
 
 # ---------------------------------------------------------------- 抓取
@@ -132,11 +158,55 @@ def clean_style(style):
 
 
 def fullwidth(text):
-    """只把夹在汉字之间的半角标点转全角，避开英文、数字、URL。"""
+    """把贴着中文语境的半角标点转全角，避开英文、数字、URL。"""
     for half, full in FW.items():
-        text = re.sub(f'([{CJK}])\\{half}', lambda m, f=full: m.group(1) + f, text)
-        text = re.sub(f'\\{half}([{CJK}])', lambda m, f=full: f + m.group(1), text)
+        text = re.sub(f'([{ZH}])\\{half}', lambda m, f=full: m.group(1) + f, text)
+        text = re.sub(f'\\{half}([{ZH}])', lambda m, f=full: f + m.group(1), text)
+    # 英文直引号：成对的先转，剩下的按语境补
+    if '"' in text or "'" in text:
+        text = re.sub(r'"([^"<>]{1,80})"', lambda m: '“' + m.group(1) + '”', text)
+        text = re.sub(r"(?<![A-Za-z0-9])'([^'<>\n]{1,60})'(?![A-Za-z0-9])",
+                      lambda m: '‘' + m.group(1) + '’', text)
+        text = re.sub(f'(?<=[{ZH}])"', '”', text)
+        text = re.sub(f'"(?=[{ZH}])', '“', text)
+        text = re.sub(f"(?<=[{ZH}])'", '’', text)
+        text = re.sub(f"'(?=[{ZH}])", '‘', text)
     return text
+
+
+def strip_notes(src):
+    """删掉模板自带的「使用说明 / 素材版权 / 扫码关注」块：整块上提到最外层独生 section 再摘除。"""
+    for _ in range(6):
+        if not any(k in src for k in NOTE_MARKS):
+            break
+        spans, stack = {}, []
+        for m in re.finditer(r'<section\b[^>]*>|</section>', src):
+            if m.group(0).startswith('</'):
+                if stack:
+                    s = stack.pop()
+                    spans[s] = m.end()
+            else:
+                stack.append(m.start())
+        nodes = sorted(((s, e) for s, e in spans.items()))
+        texts = {s: re.sub(r'<[^>]+>', '', src[s:e]).strip() for s, e in nodes}
+
+        def parent_of(start):
+            cands = [(s, e) for s, e in nodes if s < start < e]
+            return max(cands, key=lambda x: x[0]) if cands else None
+
+        # 取「最小的、含标记的」section 作为删除起点
+        cands = [(s, e) for s, e in nodes if any(k in texts[s] for k in NOTE_MARKS)]
+        target = min(cands, key=lambda x: x[1] - x[0]) if cands else None
+        while target:
+            p = parent_of(target[0])
+            if p and texts.get(p[0], '') == texts[target[0]]:
+                target = p
+            else:
+                break
+        if not target:
+            break
+        src = src[:target[0]] + src[target[1]:]
+    return src
 
 
 def extract_body(src):
@@ -221,7 +291,7 @@ def normalize(src):
     p = Normalizer()
     p.feed(extract_body(src))
     p.close()
-    return p.result(), p.stats
+    return strip_notes(p.result()), p.stats
 
 
 # ---------------------------------------------------------------- 统计与说明文件
@@ -247,7 +317,15 @@ def palette(src):
         r, g, b = int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)
         return max(r, g, b) - min(r, g, b) >= 24 and max(r, g, b) >= 60
 
-    return rows, next((c for c, _ in cnt.most_common() if vivid(c)), '#333333')
+    # 主色优先取「文字/描边」里的高频彩色，插画装饰色不当主色
+    def ink(c):
+        u = use.get(c, Counter())
+        return u.get('文字', 0) * 2 + u.get('描边', 0)
+
+    ordered = sorted(cnt, key=lambda c: (-ink(c), -cnt[c]))
+    main = next((c for c in ordered if vivid(c) and ink(c) > 0), None) \
+        or next((c for c in ordered if vivid(c)), '#333333')
+    return rows, main
 
 
 def outline(src, limit=8):
